@@ -1,11 +1,12 @@
 ---
 name: commit-progression-changelog-builder
-description: Analyzes staged git changes and the latest log file in setup/keylogger/Windows/logs/, prompts the user for a commit message, commits the staged changes, prepends a progression entry (with 3-4 line Progression Summary and 3-4 line Keylogger Report) to CHANGELOG.md, creates a separate commit for CHANGELOG.md, and pushes both commits to origin.
+description: Use this skill when the user invokes /commit or asks to audit and commit changes with a progression changelog. Audits template configuration files and Git state (read-only), asks "Commit these files?" before any write operation, then analyzes staged git changes and the latest log file in setup/keylogger/Windows/logs/, prompts for a commit message, commits the staged changes, prepends a progression entry (with 3-4 line Progression Summary and 3-4 line Keylogger Report) to CHANGELOG.md, creates a separate commit for CHANGELOG.md, and pushes both commits to origin.
 ---
 
 # Commit Progression Changelog Builder
 
-Portable project-template skill for a two-commit Git progression workflow:
+Portable project-template skill for the `/commit` audit and two-commit Git progression workflow:
+0. **Read-only audit gate**: Verifies template files and Git state, displays the complete audit report, and asks `"Commit these files?"`.
 1. **Primary commit (`<new_commit>`)**: Commits the user's staged changes with their chosen commit message.
 2. **Automatic changelog commit (`<new_changelog_commit>`)**: Prepends a 3–4 line Progression Summary and a 3–4 line Keylogger Report to `CHANGELOG.md` and commits it separately.
 3. **Push to remote**: Pushes both commits to the configured Git remote (`origin`).
@@ -15,7 +16,47 @@ Commit chain across runs:
 
 ---
 
+## Safety Rules
+
+- Never automatically stage or commit files.
+- Never execute destructive Git commands (e.g. `git reset --hard`, `git push --force`).
+- Never expose API keys, credentials, or secrets.
+- Report missing files, merge conflicts, and errors accurately.
+- Wait for explicit user confirmation before performing any commit.
+- Preserve existing changelog generation (`scripts/update_changelog.py`) and commit functionality.
+
+---
+
 ## Step-by-Step Workflow
+
+### Step 0: Audit the Template and Prepare a Baseline Commit (Read-Only)
+Before modifying anything, verify these exact template files exist (`PASS` / `MISSING`):
+- `setup/.agents/skills/commit-progression-changelog-builder/SKILL.md` (note: Antigravity discovers the workspace skill at `.agents/skills/commit-progression-changelog-builder/SKILL.md`)
+- `setup/AGENTS.md`
+- `setup/COMMIT_COMMAND.md`
+- `opencode.json`
+- `setup/keylogger/Windows/logs/.gitkeep`
+
+Audit Git state (read-only):
+- Current branch (`git branch --show-current`)
+- Remote origin (`git remote -v` — redact any embedded credentials/tokens)
+- Staged files (`git diff --cached --name-only`)
+- Unstaged modifications (`git diff --name-only`)
+- Untracked files (`git ls-files --others --exclude-standard`)
+- Uncommitted changes (`git status --short`)
+
+Display the complete audit report:
+1. Repository structure
+2. Development tools status
+3. Agent configuration status (including any merge conflicts or path mismatches)
+4. Git status
+5. `PASS` / `MISSING` summary
+6. Issues requiring attention
+
+Finally ask:
+*"Commit these files?"*
+
+Wait for explicit affirmative user confirmation before proceeding to Step 1.
 
 ### Step 1: Pre-Flight Gate Check (Staged Files)
 Run:
